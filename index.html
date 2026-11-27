@@ -83,7 +83,7 @@ footer{border-top:1px solid var(--line);padding:22px;text-align:center;color:var
   <nav id="nav"></nav>
 </div></header>
 <main id="app"><p class="empty">Loading…</p></main>
-<footer>© <span id="yr"></span> SkillNest. All rights reserved.</footer>
+<footer>© <span id="yr"></span> SkillNest. All rights reserved. v2</footer>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -105,7 +105,7 @@ const auth = getAuth(app), db = getFirestore(app);
 const $ = s => document.querySelector(s);
 const view = $("#app");
 $("#yr").textContent = new Date().getFullYear();
-let user = null, role = "student", courses = [], cat = "All", q = "";
+let user = null, role = "student", roleErr = "", courses = [], cat = "All", q = "";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const yt = u => { const m = String(u).match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/); return m ? "https://www.youtube.com/embed/" + m[1] : u; };
@@ -117,13 +117,13 @@ async function loadCourses() {
 }
 
 onAuthStateChanged(auth, async u => {
-  user = u; role = "student";
+  user = u; role = "student"; roleErr = "";
   if (u) {
     try {
       const r = await getDoc(doc(db, "users", u.uid));
-      if (r.exists()) role = r.data().role || "student";
+      if (r.exists()) role = String(r.data().role || "student").trim().toLowerCase().replace(/[^a-z]/g, "");
       else await setDoc(doc(db, "users", u.uid), {name: u.displayName || "", email: u.email, role: "student", createdAt: serverTimestamp()});
-    } catch (e) {}
+    } catch (e) { roleErr = e.message; }
   }
   nav(); route();
 });
@@ -243,7 +243,7 @@ async function learn(id) {
 
 async function dashboard() {
   if (!user) return location.hash = "#/login";
-  view.innerHTML = `<h1 class="sec" style="font-size:1.6rem">Hi, ${esc(user.displayName || user.email)}</h1><h2 class="sec">My courses</h2><div class="grid" id="my"><p class="empty">Loading…</p></div>`;
+  view.innerHTML = `<h1 class="sec" style="font-size:1.6rem">Hi, ${esc(user.displayName || user.email)}</h1><p style="color:var(--mute);margin-bottom:14px">Role: <b>${esc(role)}</b>${role === "admin" ? ` · <a href="#/admin" style="color:var(--brand);font-weight:700">Open admin panel</a>` : ""}${roleErr ? `<br><span class="msg">${esc(roleErr)}</span>` : ""}</p><h2 class="sec">My courses</h2><div class="grid" id="my"><p class="empty">Loading…</p></div>`;
   const snap = await getDocs(query(collection(db, "enrollments"), where("userId", "==", user.uid)));
   const mine = (await Promise.all(snap.docs.map(d => getCourse(d.data().courseId)))).filter(Boolean);
   $("#my").innerHTML = mine.length ? mine.map(c => cardHTML(c).replace("#/course/", "#/learn/")).join("") : `<div class="empty" style="grid-column:1/-1">You haven't enrolled in any course yet. <a href="#/" style="color:var(--brand);font-weight:700">Browse courses</a></div>`;
